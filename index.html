@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reisezeit</title>
+<meta name="claude:search" content="Fahrtenbuch-App fürs iPhone: Fahrt als geschäftlich oder privat markieren, Ziel mit Adressvorschlägen suchen, Fahrtzeit und Kilometer berechnen und Navigation in Apple Karten starten. Monatsübersicht der Reisezeiten mit Export als Tabelle.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reisezeit">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#00a862">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#eef7f2);--mute:light-dark(#5d6168,#9fb3a8);--line:light-dark(#e3e6e8,#1d3328);--mist:light-dark(#eafaf2,#0e2419);--g:#00a862;--gd:light-dark(#00804a,#3fd18f);--card:light-dark(#fff,#0b1c13);--red:#d93a2b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,.big{font-family:"Space Grotesk",Inter,system-ui,sans-serif;font-weight:600;line-height:1.05}
+.wrap{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
+header{padding-top:max(14px,env(safe-area-inset-top))}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px}
+h1{font-size:32px;margin:0}
+h2{font-size:22px;margin:0 0 12px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--mist);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.icon{background:none;padding:0 10px;color:var(--mute);font-weight:500}
+input,select,textarea{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--card)}
+label{display:block;font-size:14px;color:var(--mute);margin:14px 0 6px;font-weight:500}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--mist);border-radius:14px;padding:4px;gap:4px}
+.seg button{background:none;min-height:52px;font-size:17px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px #0002}
+.seg button[data-a=G][aria-pressed=true]{background:var(--g);color:#fff}
+.ac{position:relative}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;background:var(--card);border:1.5px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 8px 24px #0003;display:none}
+.sug.on{display:block}
+.sug button{display:block;width:100%;text-align:left;background:none;border-radius:0;padding:10px 14px;font-weight:400;border-bottom:1px solid var(--line)}
+.sug button:last-child{border:0}
+.sug b{display:block;font-weight:600}.sug small{color:var(--mute);font-size:14px}
+.sug .by a{color:inherit}.sug .by{font-size:13px;color:var(--mute);padding:6px 14px;text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{min-height:36px;font-size:14px;font-weight:500;padding:0 12px;border-radius:99px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.route{margin-top:16px;border-radius:16px;background:var(--mist);padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+.route .big{font-size:36px}
+.route small{display:block;color:var(--mute);font-size:14px;margin-top:4px}
+.route p{grid-column:1/-1;margin:6px 0 0;font-size:14px;color:var(--mute)}
+.go{width:100%;min-height:60px;font-size:19px;background:var(--g);color:#fff;margin-top:16px;border-radius:16px}
+.go:disabled{opacity:.45}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.active{background:var(--g);color:#fff;padding:20px 0}
+.active .wrap{display:grid;gap:4px}
+.active .big{font-size:40px}
+.active button{background:#fff;color:#00703f;min-height:56px;font-size:18px;margin-top:12px}
+.active .row{display:flex;gap:10px;flex-wrap:wrap}.active .row button{flex:1}
+.active .row button.ghost{background:#ffffff26;color:#fff}
+section{padding:24px 0;border-top:1px solid var(--line)}
+.month{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.month h2{margin:0}
+.tot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border-radius:16px;overflow:hidden}
+.tot div{background:var(--card);padding:14px}
+.tot .big{font-size:28px;display:block}
+.tot small{display:block;color:var(--mute);font-size:13px;line-height:1.35;margin-top:4px}
+.tot .hl{background:var(--g);color:#fff}.tot .hl small{color:#ffffffd0}
+.list{list-style:none;margin:16px 0 0;padding:0}
+.list li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.list .tag{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:14px;background:var(--mist);color:var(--mute);grid-row:span 2}
+.list .tag.G{background:var(--g);color:#fff}
+.list .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .m{font-size:14px;color:var(--mute);grid-column:2}
+.list .r{grid-row:1/3;grid-column:3;text-align:right;font-size:14px}
+.list .r b{display:block;font-size:16px}
+.list li button{grid-column:1/-1;display:none}
+.empty{color:var(--mute);text-align:center;padding:24px 0}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.tools button{flex:1 1 140px}
+dialog{border:0;border-radius:20px;padding:0;width:min(560px,calc(100vw - 24px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+dialog form{padding:20px}
+dialog .acts{display:flex;gap:10px;margin-top:20px}
+dialog .acts button{flex:1}
+.pri{background:var(--g);color:#fff}
+.del{background:none;color:var(--red)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.err{color:var(--red);font-size:14px;margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Reisezeit</h1><button class="icon" id="setBtn" type="button">Sicherung</button></div></header>
+
+<div class="active" id="active" hidden><div class="wrap">
+  <span id="aArt">Geschäftlich unterwegs</span>
+  <span class="big" id="aZiel">–</span>
+  <span id="aInfo"></span>
+  <button type="button" id="arrBtn">Angekommen</button>
+  <div class="row"><button type="button" class="ghost" id="reopenBtn">Karten wieder öffnen</button><button type="button" class="ghost" id="cancelBtn">Fahrt verwerfen</button></div>
+</div></div>
+
+<main class="wrap">
+  <form id="f" autocomplete="off">
+    <div class="seg" role="group" aria-label="Art der Fahrt">
+      <button type="button" data-a="G" id="artG" aria-pressed="true">Geschäftlich</button>
+      <button type="button" data-a="P" id="artP" aria-pressed="false">Privat</button>
+    </div>
+
+    <label for="ziel">Ziel</label>
+    <div class="ac"><input id="ziel" type="search" placeholder="Adresse oder Firma suchen" enterkeyhint="search"><div class="sug" id="zielSug"></div></div>
+    <div class="chips" id="recent"></div>
+
+    <label for="von">Start</label>
+    <div class="ac"><input id="von" type="search" placeholder="Aktueller Standort" enterkeyhint="search"><div class="sug" id="vonSug"></div></div>
+
+    <div class="two">
+      <div><label for="abf">Abfahrt</label><input id="abf" type="datetime-local"></div>
+      <div><label for="notiz">Notiz / Kunde</label><input id="notiz" type="text" placeholder="optional"></div>
+    </div>
+
+    <div class="route" id="route" hidden>
+      <div><span class="big" id="rDur">–</span><small>Fahrtzeit laut Routenplaner</small></div>
+      <div><span class="big" id="rKm">–</span><small>Kilometer</small></div>
+      <p id="rNote"></p>
+    </div>
+    <p class="err" id="err" hidden></p>
+    <button class="go" id="go" type="submit" disabled>Losfahren mit Apple Karten</button>
+    <p class="hint" id="goHint">Ziel eingeben – Fahrtzeit und Kilometer werden automatisch berechnet.</p>
+  </form>
+
+  <section>
+    <div class="month"><button type="button" class="icon" id="mPrev" aria-label="Vormonat">‹</button><h2 id="mTitle">Monat</h2><button type="button" class="icon" id="mNext" aria-label="Nächster Monat">›</button></div>
+    <div class="tot" id="tot"></div>
+    <ul class="list" id="list"></ul>
+    <div class="tools">
+      <button type="button" id="csvBtn">Monat als Tabelle (CSV)</button>
+      <button type="button" id="csvAllBtn">Alle Fahrten (CSV)</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="setDlg"><form method="dialog" id="setForm">
+  <h2>Sicherung</h2>
+  <p class="hint">Deine Fahrten liegen nur auf diesem iPhone. Speichere ab und zu eine Sicherung, zum Beispiel in iCloud Drive.</p>
+  <label>Sicherung</label>
+  <div class="tools" style="margin-top:0"><button type="button" id="bakOut">Sicherung speichern</button><button type="button" id="bakIn">Sicherung laden</button></div>
+  <input type="file" id="bakFile" accept=".json,application/json" hidden>
+  <div class="acts"><button class="pri" value="cancel" type="submit">Fertig</button></div>
+</form></dialog>
+
+<dialog id="edDlg"><form method="dialog" id="edForm">
+  <h2>Fahrt bearbeiten</h2>
+  <div class="seg" role="group" aria-label="Art"><button type="button" data-a="G" id="eG">Geschäftlich</button><button type="button" data-a="P" id="eP">Privat</button></div>
+  <label for="eZiel">Ziel</label><input id="eZiel" type="text">
+  <div class="two">
+    <div><label for="eStart">Abfahrt</label><input id="eStart" type="datetime-local"></div>
+    <div><label for="eEnd">Ankunft</label><input id="eEnd" type="datetime-local"></div>
+    <div><label for="eKm">Kilometer</label><input id="eKm" type="text" inputmode="decimal"></div>
+    <div><label for="eMin">Fahrtzeit Planer (Min.)</label><input id="eMin" type="text" inputmode="numeric"></div>
+  </div>
+  <label for="eNotiz">Notiz / Kunde</label><input id="eNotiz" type="text">
+  <div class="acts"><button type="button" class="del" id="eDel">Löschen</button><button value="cancel" type="submit">Abbrechen</button><button class="pri" value="ok" type="submit">Speichern</button></div>
+</form></dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+try{navigator.storage?.persist?.()}catch{}
+
+const PHOTON='https://photon.komoot.io/api/';
+const ROUTERS=['https://routing.openstreetmap.de/routed-car/route/v1/driving/','https://router.project-osrm.org/route/v1/driving/'];
+
+let trips=LS.get('rz.trips',[]);
+let art=LS.get('rz.lastArt','G');
+let pos=null;               // {lat,lon}
+let dest=null, origin=null; // {lat,lon,name,address}
+let route=null;             // {sec,meters}
+let viewM=new Date(); viewM.setDate(1);
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const localDT=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmtDate=ts=>{const d=new Date(ts);return `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()}`};
+const fmtTime=ts=>{const d=new Date(ts);return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const fmtDur=sec=>{if(sec==null||isNaN(sec))return '–';const m=Math.round(sec/60);return m<60?`${m} min`:`${Math.floor(m/60)} h ${pad(m%60)}`};
+const fmtKm=m=>m==null?'–':(m/1000).toLocaleString('de-DE',{maximumFractionDigits:1,minimumFractionDigits:1});
+const save=()=>LS.set('rz.trips',trips);
+const uid=()=>{try{return crypto.randomUUID()}catch{return Date.now().toString(36)+Math.random().toString(36).slice(2)}};
+const air=(a,b)=>{const R=6371000,r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dn=r(b.lon-a.lon),h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
+function showErr(t){const e=$('err');e.hidden=!t;e.textContent=t||''}
+
+/* ---------- Art ---------- */
+function setArt(a){art=a;LS.set('rz.lastArt',a);$('artG').setAttribute('aria-pressed',a==='G');$('artP').setAttribute('aria-pressed',a==='P')}
+$('artG').onclick=()=>setArt('G');$('artP').onclick=()=>setArt('P');setArt(art);
+
+/* ---------- Standort ---------- */
+function locate(){return new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>{pos={lat:p.coords.latitude,lon:p.coords.longitude};res(pos)},()=>res(null),{enableHighAccuracy:true,timeout:10000,maximumAge:60000})})}
+locate();
+
+/* ---------- Adresssuche (OpenStreetMap / Photon) ---------- */
+function label(p){
+  const pr=p.properties||{};
+  const street=[pr.street,pr.housenumber].filter(Boolean).join(' ');
+  const town=[pr.postcode,pr.city||pr.town||pr.village||pr.district].filter(Boolean).join(' ');
+  let main=pr.name||street||town||'Ort';
+  const parts=[];if(street&&street!==main)parts.push(street);if(town&&town!==main)parts.push(town);
+  if(!parts.length&&pr.state)parts.push(pr.state);
+  return {main,sec:parts.join(', '),address:[main,...parts].join(', ')};
+}
+function bindAC(inputId,boxId,onPick){
+  const inp=$(inputId),box=$(boxId);let t,seq=0,ctl;
+  const close=()=>{box.classList.remove('on');box.innerHTML=''};
+  inp.addEventListener('input',()=>{
+    onPick(null);clearTimeout(t);const q=inp.value.trim();
+    if(q.length<3){close();return}
+    t=setTimeout(async()=>{
+      const my=++seq;ctl?.abort();ctl=new AbortController();
+      const u=new URL(PHOTON);u.searchParams.set('q',q);u.searchParams.set('lang','de');u.searchParams.set('limit','7');
+      if(pos){u.searchParams.set('lat',pos.lat);u.searchParams.set('lon',pos.lon)}
+      try{
+        const r=await fetch(u,{signal:ctl.signal});if(!r.ok)throw new Error('Adresssuche gerade nicht erreichbar.');
+        const j=await r.json();if(my!==seq)return;
+        const seen=new Set();
+        const s=(j.features||[]).map(f=>({f,l:label(f)})).filter(x=>{if(seen.has(x.l.address))return false;seen.add(x.l.address);return true});
+        if(!s.length){box.innerHTML='<div class="by">Nichts gefunden – mit Ort probieren, z. B. „Firma, Stadt“</div>';box.classList.add('on');return}
+        box.innerHTML=s.map((x,i)=>{const c=x.f.geometry.coordinates,km=pos?` · ${fmtKm(air(pos,{lat:c[1],lon:c[0]}))} km`:'';return `<button type="button" data-i="${i}"><b>${esc(x.l.main)}</b><small>${esc(x.l.sec+km)}</small></button>`}).join('')+'<div class="by">Daten © OpenStreetMap-Mitwirkende</div>';
+        box.classList.add('on');showErr('');
+        box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=s[+b.dataset.i],c=x.f.geometry.coordinates;inp.value=x.l.address;close();onPick({lat:c[1],lon:c[0],name:x.l.main,address:x.l.address})});
+      }catch(e){if(e.name!=='AbortError'){close();showErr(e.message||'Adresssuche nicht erreichbar.')}}
+    },300);
+  });
+  inp.addEventListener('blur',()=>setTimeout(close,200));
+}
+bindAC('ziel','zielSug',p=>{dest=p;if(p)calc();else resetRoute()});
+bindAC('von','vonSug',p=>{origin=p;if(dest&&(p||!$('von').value.trim()))calc()});
+$('von').addEventListener('search',()=>{if(!$('von').value&&dest){origin=null;calc()}});
+
+/* ---------- Abfahrtszeit ---------- */
+function resetAbf(){$('abf').value=localDT(new Date())}
+resetAbf();
+const isPast=()=>{const v=$('abf').value;return v&&new Date(v).getTime()<Date.now()-10*60000};
+$('abf').addEventListener('change',updGo);
+
+/* ---------- Route (OSRM) ---------- */
+function resetRoute(){route=null;$('route').hidden=true;updGo()}
+async function calc(){
+  showErr('');route=null;updGo();if(!dest)return;
+  $('route').hidden=false;$('rDur').textContent='…';$('rKm').textContent='…';$('rNote').textContent='Route wird berechnet';
+  const o=origin||pos||await locate();
+  if(!o){$('route').hidden=true;showErr('Standort nicht verfügbar – bitte Start eingeben oder in den iPhone-Einstellungen Ortungsdienste für Safari erlauben.');return}
+  const path=`${o.lon},${o.lat};${dest.lon},${dest.lat}?overview=false`;
+  for(const base of ROUTERS){
+    try{
+      const r=await fetch(base+path);if(!r.ok)continue;
+      const j=await r.json();const x=j.routes?.[0];if(j.code!=='Ok'||!x)continue;
+      route={sec:Math.round(x.duration),meters:Math.round(x.distance)};
+      $('rDur').textContent=fmtDur(route.sec);$('rKm').textContent=fmtKm(route.meters);
+      $('rNote').textContent=`Schnellste Autoroute ohne Verkehr · von ${origin?origin.name:'aktuellem Standort'}`;
+      updGo();return;
+    }catch{}
+  }
+  $('route').hidden=true;showErr('Route konnte gerade nicht berechnet werden. Du kannst trotzdem losfahren – Kilometer und Zeit lassen sich später in der Fahrt nachtragen.');updGo();
+}
+function updGo(){
+  const past=isPast();
+  $('go').disabled=!dest&&!$('ziel').value.trim();
+  $('go').textContent=past?'Fahrt nachtragen':'Losfahren mit Apple Karten';
+  $('goHint').textContent=past?'Abfahrt liegt in der Vergangenheit – die Fahrt wird nur eingetragen.':'Speichert die Fahrt und öffnet die Route in Apple Karten.';
+}
+$('ziel').addEventListener('input',updGo);
+
+/* ---------- Letzte Ziele ---------- */
+function renderRecent(){
+  const m=new Map();
+  for(const t of [...trips].reverse()){const k=t.address||t.ziel;if(!k)continue;const e=m.get(k)||{t,n:0};e.n++;m.set(k,e)}
+  const top=[...m.values()].sort((a,b)=>b.n-a.n).slice(0,6);
+  $('recent').innerHTML=top.map((e,i)=>`<button type="button" data-i="${i}">${esc(e.t.ziel)}</button>`).join('');
+  $('recent').querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=top[+b.dataset.i].t;$('ziel').value=t.address||t.ziel;dest=t.lat!=null?{lat:t.lat,lon:t.lon,name:t.ziel,address:t.address}:null;if(t.notiz&&!$('notiz').value)$('notiz').value=t.notiz;setArt(t.art);updGo();if(dest)calc()});
+}
+
+/* ---------- Apple Karten öffnen ---------- */
+function openMaps(t){
+  const q=new URLSearchParams({dirflg:'d'});
+  if(t.lat!=null){q.set('daddr',`${t.lat},${t.lon}`);q.set('q',t.ziel)}else q.set('daddr',t.address||t.ziel);
+  location.href='https://maps.apple.com/?'+q.toString();
+}
+
+/* ---------- Fahrt starten ---------- */
+$('f').addEventListener('submit',e=>{
+  e.preventDefault();
+  const name=dest?.name||$('ziel').value.trim();if(!name)return;
+  const past=isPast();
+  const start=$('abf').value?new Date($('abf').value).getTime():Date.now();
+  const t={id:uid(),art,ziel:name,address:dest?.address||$('ziel').value.trim(),lat:dest?.lat??null,lon:dest?.lon??null,
+    von:origin?origin.address:'Aktueller Standort',start:past?start:Date.now(),end:null,
+    gSec:route?.sec??null,meters:route?.meters??null,notiz:$('notiz').value.trim()};
+  if(past&&t.gSec!=null)t.end=t.start+t.gSec*1000;
+  trips.push(t);save();
+  if(!past){LS.set('rz.active',t.id);openMaps(t)}else toast('Fahrt eingetragen');
+  $('ziel').value='';$('von').value='';$('notiz').value='';dest=origin=null;resetRoute();resetAbf();
+  render();
+});
+
+/* ---------- Aktive Fahrt ---------- */
+function activeTrip(){const id=LS.get('rz.active',null);return id&&trips.find(t=>t.id===id)}
+function renderActive(){
+  const t=activeTrip();$('active').hidden=!t;if(!t)return;
+  $('aArt').textContent=(t.art==='G'?'Geschäftlich':'Privat')+' unterwegs seit '+fmtTime(t.start);
+  $('aZiel').textContent=t.ziel;
+  $('aInfo').textContent=t.gSec!=null?`Planer: ${fmtDur(t.gSec)} · ${fmtKm(t.meters)} km · Ankunft ca. ${fmtTime(t.start+t.gSec*1000)}`:'';
+}
+$('arrBtn').onclick=()=>{const t=activeTrip();if(!t)return;t.end=Date.now();save();LS.set('rz.active',null);toast(`Angekommen – ${fmtDur((t.end-t.start)/1000)} unterwegs`);render()};
+$('reopenBtn').onclick=()=>{const t=activeTrip();if(t)openMaps(t)};
+$('cancelBtn').onclick=()=>{const t=activeTrip();if(!t)return;trips=trips.filter(x=>x!==t);save();LS.set('rz.active',null);toast('Fahrt verworfen');render()};
+
+/* ---------- Monatsliste ---------- */
+const inMonth=(t,m)=>{const d=new Date(t.start);return d.getFullYear()===m.getFullYear()&&d.getMonth()===m.getMonth()};
+function render(){
+  renderActive();renderRecent();
+  $('mTitle').textContent=viewM.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+  const ts=trips.filter(t=>inMonth(t,viewM)).sort((a,b)=>b.start-a.start);
+  const G=ts.filter(t=>t.art==='G'),P=ts.filter(t=>t.art==='P');
+  const sum=(a,f)=>a.reduce((s,t)=>s+(f(t)||0),0);
+  const real=t=>t.end?(t.end-t.start)/1000:null;
+  $('tot').innerHTML=`
+    <div class="hl"><span class="big">${fmtDur(sum(G,real))}</span><small>Geschäftlich, tatsächlich unterwegs</small></div>
+    <div class="hl"><span class="big">${fmtKm(sum(G,t=>t.meters))} km</span><small>Geschäftlich, ${G.length} ${G.length===1?'Fahrt':'Fahrten'}</small></div>
+    <div><span class="big">${fmtDur(sum(G,t=>t.gSec))}</span><small>Geschäftlich, Fahrtzeit laut Planer</small></div>
+    <div><span class="big">${fmtKm(sum(P,t=>t.meters))} km</span><small>Privat, ${P.length} ${P.length===1?'Fahrt':'Fahrten'}</small></div>`;
+  $('list').innerHTML=ts.length?ts.map(t=>`<li data-id="${esc(t.id)}" tabindex="0" role="button">
+    <span class="tag ${t.art==='G'?'G':'P'}">${t.art==='G'?'G':'P'}</span>
+    <span class="t">${esc(t.ziel)}</span>
+    <span class="m">${fmtDate(t.start)}, ${fmtTime(t.start)}${t.end?'–'+fmtTime(t.end):''}${t.notiz?' · '+esc(t.notiz):''}</span>
+    <span class="r"><b>${fmtDur(t.end?(t.end-t.start)/1000:t.gSec)}</b>${t.meters!=null?fmtKm(t.meters)+' km':''}</span></li>`).join(''):'<li class="empty" style="display:block">Noch keine Fahrten in diesem Monat.</li>';
+  $('list').querySelectorAll('li[data-id]').forEach(li=>{li.onclick=()=>edit(li.dataset.id);li.onkeydown=e=>{if(e.key==='Enter')edit(li.dataset.id)}});
+}
+$('mPrev').onclick=()=>{viewM.setMonth(viewM.getMonth()-1);render()};
+$('mNext').onclick=()=>{viewM.setMonth(viewM.getMonth()+1);render()};
+
+/* ---------- Bearbeiten ---------- */
+let edId=null,edArt='G';
+const setEA=a=>{edArt=a;$('eG').setAttribute('aria-pressed',a==='G');$('eP').setAttribute('aria-pressed',a==='P')};
+$('eG').onclick=()=>setEA('G');$('eP').onclick=()=>setEA('P');
+function edit(id){
+  const t=trips.find(x=>x.id===id);if(!t)return;edId=id;setEA(t.art);
+  $('eZiel').value=t.ziel;$('eStart').value=localDT(new Date(t.start));$('eEnd').value=t.end?localDT(new Date(t.end)):'';
+  $('eKm').value=t.meters!=null?fmtKm(t.meters):'';$('eMin').value=t.gSec!=null?Math.round(t.gSec/60):'';$('eNotiz').value=t.notiz||'';
+  $('edDlg').showModal();
+}
+$('edDlg').addEventListener('close',()=>{
+  if($('edDlg').returnValue!=='ok')return;
+  const t=trips.find(x=>x.id===edId);if(!t)return;
+  t.art=edArt;t.ziel=$('eZiel').value.trim()||t.ziel;
+  if($('eStart').value)t.start=new Date($('eStart').value).getTime();
+  t.end=$('eEnd').value?new Date($('eEnd').value).getTime():null;
+  const km=parseFloat($('eKm').value.replace(',','.'));t.meters=isNaN(km)?null:Math.round(km*1000);
+  const mi=parseFloat($('eMin').value.replace(',','.'));t.gSec=isNaN(mi)?null:Math.round(mi*60);
+  t.notiz=$('eNotiz').value.trim();save();render();
+});
+$('eDel').onclick=()=>{trips=trips.filter(x=>x.id!==edId);if(LS.get('rz.active',null)===edId)LS.set('rz.active',null);save();$('edDlg').close('cancel');render();toast('Fahrt gelöscht')};
+
+/* ---------- Export ---------- */
+async function shareFile(name,text,type){
+  const blob=new Blob([text],{type});
+  try{const file=new File([blob],name,{type});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+function csv(list){
+  const q=v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const num=n=>n==null?'':n.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false});
+  const hm=m=>m==null?'':`${Math.floor(m/60)}:${pad(m%60)}`;
+  const head=['Datum','Abfahrt','Ankunft','Art','Ziel','Adresse','Start','Notiz','Tatsächlich (Min.)','Tatsächlich (h:mm)','Fahrtzeit Planer (Min.)','Kilometer'];
+  const rows=list.sort((a,b)=>a.start-b.start).map(t=>{const gm=t.gSec!=null?Math.round(t.gSec/60):null,rm=t.end?Math.round((t.end-t.start)/60000):null;
+    return [fmtDate(t.start),fmtTime(t.start),t.end?fmtTime(t.end):'',t.art==='G'?'Geschäftlich':'Privat',t.ziel,t.address,t.von,t.notiz,rm??'',hm(rm),gm??'',t.meters!=null?num(t.meters/1000):''].map(q).join(';')});
+  return '\ufeff'+[head.join(';'),...rows].join('\r\n');
+}
+$('csvBtn').onclick=()=>{const l=trips.filter(t=>inMonth(t,viewM));if(!l.length)return toast('Keine Fahrten in diesem Monat');shareFile(`Fahrten_${viewM.getFullYear()}-${pad(viewM.getMonth()+1)}.csv`,csv(l),'text/csv')};
+$('csvAllBtn').onclick=()=>{if(!trips.length)return toast('Noch keine Fahrten');shareFile('Fahrten_alle.csv',csv([...trips]),'text/csv')};
+
+/* ---------- Einstellungen & Sicherung ---------- */
+$('setBtn').onclick=()=>$('setDlg').showModal();
+$('bakOut').onclick=()=>shareFile(`Reisezeit_Sicherung_${localDT(new Date()).slice(0,10)}.json`,JSON.stringify({v:2,trips},null,1),'application/json');
+$('bakIn').onclick=()=>$('bakFile').click();
+$('bakFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text());const ids=new Set(trips.map(t=>t.id));let n=0;for(const t of j.trips||[]){if(t&&t.id&&t.start&&!ids.has(t.id)){trips.push(t);n++}}save();render();toast(`${n} Fahrten übernommen`)}catch{toast('Datei konnte nicht gelesen werden')}
+  e.target.value='';
+};
+
+updGo();render();
+}
+</script>
+</body>
+</html>
