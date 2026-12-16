@@ -51,6 +51,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:14px 0 6px;font-weig
 .go{width:100%;min-height:60px;font-size:19px;background:var(--g);color:#fff;margin-top:16px;border-radius:16px}
 .go:disabled{opacity:.45}
 .hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.done{background:var(--mist);padding:16px 0}.done .wrap{display:grid;gap:8px}.done #dTxt{font-weight:600}.done .row{display:flex;gap:10px;flex-wrap:wrap}.done .row button{flex:1 1 160px}.done #dMail{background:var(--g);color:#fff}.done .ghost{background:var(--card)}
 .active{background:var(--g);color:#fff;padding:20px 0}
 .active .wrap{display:grid;gap:4px}
 .active .big{font-size:40px}
@@ -93,7 +94,7 @@ dialog .acts button{flex:1}
 </style>
 </head>
 <body>
-<header><div class="wrap"><h1>Reisezeit</h1><button class="icon" id="setBtn" type="button">Sicherung</button></div></header>
+<header><div class="wrap"><h1>Reisezeit</h1><button class="icon" id="setBtn" type="button">Einstellungen</button></div></header>
 
 <div class="active" id="active" hidden><div class="wrap">
   <span id="aArt">Geschäftlich unterwegs</span>
@@ -101,6 +102,11 @@ dialog .acts button{flex:1}
   <span id="aInfo"></span>
   <button type="button" id="arrBtn">Angekommen</button>
   <div class="row"><button type="button" class="ghost" id="reopenBtn">Karten wieder öffnen</button><button type="button" class="ghost" id="cancelBtn">Fahrt verwerfen</button></div>
+</div></div>
+
+<div class="done" id="done" hidden><div class="wrap">
+  <span id="dTxt">Angekommen</span>
+  <div class="row"><button type="button" id="dMail">Fahrt per Mail senden</button><button type="button" class="ghost" id="dClose">Schließen</button></div>
 </div></div>
 
 <main class="wrap">
@@ -115,7 +121,8 @@ dialog .acts button{flex:1}
     <div class="chips" id="recent"></div>
 
     <label for="von">Start</label>
-    <div class="ac"><input id="von" type="search" placeholder="Aktueller Standort" enterkeyhint="search"><div class="sug" id="vonSug"></div></div>
+    <div class="ac"><input id="von" type="search" placeholder="Standort wird ermittelt …" enterkeyhint="search"><div class="sug" id="vonSug"></div></div>
+    <p class="hint" id="vonHint">Leer lassen = aktueller Standort</p>
 
     <div class="two">
       <div><label for="abf">Abfahrt</label><input id="abf" type="datetime-local"></div>
@@ -137,6 +144,7 @@ dialog .acts button{flex:1}
     <div class="tot" id="tot"></div>
     <ul class="list" id="list"></ul>
     <div class="tools">
+      <button type="button" id="mailMonBtn" class="pri">Monat per Mail senden</button>
       <button type="button" id="csvBtn">Monat als Tabelle (CSV)</button>
       <button type="button" id="csvAllBtn">Alle Fahrten (CSV)</button>
     </div>
@@ -144,12 +152,16 @@ dialog .acts button{flex:1}
 </main>
 
 <dialog id="setDlg"><form method="dialog" id="setForm">
-  <h2>Sicherung</h2>
+  <h2>Einstellungen</h2>
+  <label for="mailTo">Fahrtdaten senden an</label>
+  <input id="mailTo" type="email" autocapitalize="off" spellcheck="false" placeholder="name@firma.de">
+  <label for="mailSub">Betreff (immer gleich, für deine Mailregel)</label>
+  <input id="mailSub" type="text">
   <p class="hint">Deine Fahrten liegen nur auf diesem iPhone. Speichere ab und zu eine Sicherung, zum Beispiel in iCloud Drive.</p>
   <label>Sicherung</label>
   <div class="tools" style="margin-top:0"><button type="button" id="bakOut">Sicherung speichern</button><button type="button" id="bakIn">Sicherung laden</button></div>
   <input type="file" id="bakFile" accept=".json,application/json" hidden>
-  <div class="acts"><button class="pri" value="cancel" type="submit">Fertig</button></div>
+  <div class="acts"><button value="cancel" type="submit">Abbrechen</button><button class="pri" value="ok" type="submit">Speichern</button></div>
 </form></dialog>
 
 <dialog id="edDlg"><form method="dialog" id="edForm">
@@ -162,7 +174,10 @@ dialog .acts button{flex:1}
     <div><label for="eKm">Kilometer</label><input id="eKm" type="text" inputmode="decimal"></div>
     <div><label for="eMin">Fahrtzeit Planer (Min.)</label><input id="eMin" type="text" inputmode="numeric"></div>
   </div>
+  <label for="eVon">Abfahrtsort</label><input id="eVon" type="text">
+  <label for="eAdr">Ankunftsort</label><input id="eAdr" type="text">
   <label for="eNotiz">Notiz / Kunde</label><input id="eNotiz" type="text">
+  <button type="button" id="eMail" style="width:100%;margin-top:16px">Diese Fahrt per Mail senden</button>
   <div class="acts"><button type="button" class="del" id="eDel">Löschen</button><button value="cancel" type="submit">Abbrechen</button><button class="pri" value="ok" type="submit">Speichern</button></div>
 </form></dialog>
 
@@ -178,6 +193,8 @@ const PHOTON='https://photon.komoot.io/api/';
 const ROUTERS=['https://routing.openstreetmap.de/routed-car/route/v1/driving/','https://router.project-osrm.org/route/v1/driving/'];
 
 let trips=LS.get('rz.trips',[]);
+let cfg=Object.assign({mailTo:'',mailSub:'Reisezeit Fahrtdaten'},LS.get('rz.mail',{}));
+let here=null;              // Adresse am aktuellen Standort
 let art=LS.get('rz.lastArt','G');
 let pos=null;               // {lat,lon}
 let dest=null, origin=null; // {lat,lon,name,address}
@@ -203,17 +220,40 @@ $('artG').onclick=()=>setArt('G');$('artP').onclick=()=>setArt('P');setArt(art);
 
 /* ---------- Standort ---------- */
 function locate(){return new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>{pos={lat:p.coords.latitude,lon:p.coords.longitude};res(pos)},()=>res(null),{enableHighAccuracy:true,timeout:10000,maximumAge:60000})})}
-locate();
+findHere();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){here=null;pos=null;findHere();if(!$('abf').matches(':focus')&&!isPast())resetAbf()}});
 
 /* ---------- Adresssuche (OpenStreetMap / Photon) ---------- */
+function adrFrom(pr){
+  const strasse=pr.street?[pr.street,pr.housenumber].filter(Boolean).join(' '):(pr.type==='street'||pr.osm_key==='highway'?pr.name||'':'');
+  return {strasse,plz:pr.postcode||'',ort:pr.city||pr.town||pr.village||pr.locality||pr.district||pr.county||'',land:pr.country||''};
+}
+const adrText=a=>a?[a.strasse,[a.plz,a.ort].filter(Boolean).join(' '),a.land].filter(Boolean).join(', '):'';
+function parseAdr(t){
+  const p=String(t||'').split(',').map(x=>x.trim()).filter(Boolean),a={strasse:'',plz:'',ort:'',land:''};
+  const i=p.findIndex(x=>/^\d{4,5}\s/.test(x));
+  if(i>=0){const m=p[i].match(/^(\d{4,5})\s+(.*)$/);a.plz=m[1];a.ort=m[2];a.strasse=p.slice(0,i).pop()||'';a.land=p.slice(i+1).join(', ')}
+  else a.strasse=p.join(', ');
+  return a;
+}
 function label(p){
-  const pr=p.properties||{};
-  const street=[pr.street,pr.housenumber].filter(Boolean).join(' ');
-  const town=[pr.postcode,pr.city||pr.town||pr.village||pr.district].filter(Boolean).join(' ');
-  let main=pr.name||street||town||'Ort';
-  const parts=[];if(street&&street!==main)parts.push(street);if(town&&town!==main)parts.push(town);
+  const pr=p.properties||{},adr=adrFrom(pr);
+  const town=[adr.plz,adr.ort].filter(Boolean).join(' ');
+  const main=pr.name||adr.strasse||town||'Ort';
+  const parts=[];if(adr.strasse&&adr.strasse!==main)parts.push(adr.strasse);if(town&&town!==main)parts.push(town);
   if(!parts.length&&pr.state)parts.push(pr.state);
-  return {main,sec:parts.join(', '),address:[main,...parts].join(', ')};
+  return {main,sec:parts.join(', '),address:[main,...parts].join(', '),adr};
+}
+async function reverse(p){
+  try{const u=new URL(PHOTON.replace('/api/','/reverse'));u.searchParams.set('lat',p.lat);u.searchParams.set('lon',p.lon);u.searchParams.set('lang','de');
+    const r=await fetch(u);if(!r.ok)return null;const j=await r.json();const f=j.features?.[0];return f?adrFrom(f.properties||{}):null}catch{return null}
+}
+const withTimeout=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(()=>r(null),ms))]);
+async function findHere(){
+  const p=await locate();if(!p){$('von').placeholder='Standort nicht verfügbar – Start eingeben';$('vonHint').textContent='Ortungsdienste für Safari erlauben, dann wird der Start automatisch ermittelt.';return null}
+  const a=await reverse(p);here=a?{...a,lat:p.lat,lon:p.lon}:{strasse:'',plz:'',ort:'',land:'',lat:p.lat,lon:p.lon};
+  $('von').placeholder=a?adrText(a):'Aktueller Standort';$('vonHint').textContent=a?'Automatisch aus deinem Standort – zum Ändern eintippen':'Aktueller Standort (Adresse nicht gefunden)';
+  return here;
 }
 function bindAC(inputId,boxId,onPick){
   const inp=$(inputId),box=$(boxId);let t,seq=0,ctl;
@@ -233,7 +273,7 @@ function bindAC(inputId,boxId,onPick){
         if(!s.length){box.innerHTML='<div class="by">Nichts gefunden – mit Ort probieren, z. B. „Firma, Stadt“</div>';box.classList.add('on');return}
         box.innerHTML=s.map((x,i)=>{const c=x.f.geometry.coordinates,km=pos?` · ${fmtKm(air(pos,{lat:c[1],lon:c[0]}))} km`:'';return `<button type="button" data-i="${i}"><b>${esc(x.l.main)}</b><small>${esc(x.l.sec+km)}</small></button>`}).join('')+'<div class="by">Daten © OpenStreetMap-Mitwirkende</div>';
         box.classList.add('on');showErr('');
-        box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=s[+b.dataset.i],c=x.f.geometry.coordinates;inp.value=x.l.address;close();onPick({lat:c[1],lon:c[0],name:x.l.main,address:x.l.address})});
+        box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=s[+b.dataset.i],c=x.f.geometry.coordinates;inp.value=x.l.address;close();onPick({lat:c[1],lon:c[0],name:x.l.main,address:x.l.address,adr:x.l.adr})});
       }catch(e){if(e.name!=='AbortError'){close();showErr(e.message||'Adresssuche nicht erreichbar.')}}
     },300);
   });
@@ -263,7 +303,7 @@ async function calc(){
       const j=await r.json();const x=j.routes?.[0];if(j.code!=='Ok'||!x)continue;
       route={sec:Math.round(x.duration),meters:Math.round(x.distance)};
       $('rDur').textContent=fmtDur(route.sec);$('rKm').textContent=fmtKm(route.meters);
-      $('rNote').textContent=`Schnellste Autoroute ohne Verkehr · von ${origin?origin.name:'aktuellem Standort'}`;
+      $('rNote').textContent=`Schnellste Autoroute ohne Verkehr · von ${origin?origin.name:(here&&adrText(here))||'aktuellem Standort'}`;
       updGo();return;
     }catch{}
   }
@@ -283,7 +323,7 @@ function renderRecent(){
   for(const t of [...trips].reverse()){const k=t.address||t.ziel;if(!k)continue;const e=m.get(k)||{t,n:0};e.n++;m.set(k,e)}
   const top=[...m.values()].sort((a,b)=>b.n-a.n).slice(0,6);
   $('recent').innerHTML=top.map((e,i)=>`<button type="button" data-i="${i}">${esc(e.t.ziel)}</button>`).join('');
-  $('recent').querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=top[+b.dataset.i].t;$('ziel').value=t.address||t.ziel;dest=t.lat!=null?{lat:t.lat,lon:t.lon,name:t.ziel,address:t.address}:null;if(t.notiz&&!$('notiz').value)$('notiz').value=t.notiz;setArt(t.art);updGo();if(dest)calc()});
+  $('recent').querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=top[+b.dataset.i].t;$('ziel').value=t.address||t.ziel;dest=t.lat!=null?{lat:t.lat,lon:t.lon,name:t.ziel,address:t.address,adr:t.zielAdr||null}:null;if(t.notiz&&!$('notiz').value)$('notiz').value=t.notiz;setArt(t.art);updGo();if(dest)calc()});
 }
 
 /* ---------- Apple Karten öffnen ---------- */
@@ -294,17 +334,20 @@ function openMaps(t){
 }
 
 /* ---------- Fahrt starten ---------- */
-$('f').addEventListener('submit',e=>{
+$('f').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(!origin&&!here){$('go').disabled=true;$('go').textContent='Standort wird ermittelt …';await withTimeout(findHere(),5000)}
   const name=dest?.name||$('ziel').value.trim();if(!name)return;
   const past=isPast();
   const start=$('abf').value?new Date($('abf').value).getTime():Date.now();
-  const t={id:uid(),art,ziel:name,address:dest?.address||$('ziel').value.trim(),lat:dest?.lat??null,lon:dest?.lon??null,
-    von:origin?origin.address:'Aktueller Standort',start:past?start:Date.now(),end:null,
+  const zielAdr=dest?.adr||parseAdr($('ziel').value.trim());
+  const vonAdr=origin?(origin.adr||parseAdr(origin.address)):here?{strasse:here.strasse,plz:here.plz,ort:here.ort,land:here.land}:null;
+  const t={id:uid(),art,ziel:name,zielAdr,address:adrText(zielAdr)||dest?.address||$('ziel').value.trim(),lat:dest?.lat??null,lon:dest?.lon??null,
+    vonAdr,von:adrText(vonAdr)||(origin?origin.address:'Aktueller Standort'),start:past?start:Date.now(),end:null,
     gSec:route?.sec??null,meters:route?.meters??null,notiz:$('notiz').value.trim()};
   if(past&&t.gSec!=null)t.end=t.start+t.gSec*1000;
   trips.push(t);save();
-  if(!past){LS.set('rz.active',t.id);openMaps(t)}else toast('Fahrt eingetragen');
+  if(!past){LS.set('rz.active',t.id);openMaps(t)}else{toast('Fahrt eingetragen');showDone(t)}
   $('ziel').value='';$('von').value='';$('notiz').value='';dest=origin=null;resetRoute();resetAbf();
   render();
 });
@@ -317,7 +360,11 @@ function renderActive(){
   $('aZiel').textContent=t.ziel;
   $('aInfo').textContent=t.gSec!=null?`Planer: ${fmtDur(t.gSec)} · ${fmtKm(t.meters)} km · Ankunft ca. ${fmtTime(t.start+t.gSec*1000)}`:'';
 }
-$('arrBtn').onclick=()=>{const t=activeTrip();if(!t)return;t.end=Date.now();save();LS.set('rz.active',null);toast(`Angekommen – ${fmtDur((t.end-t.start)/1000)} unterwegs`);render()};
+$('arrBtn').onclick=()=>{const t=activeTrip();if(!t)return;t.end=Date.now();save();LS.set('rz.active',null);render();showDone(t)};
+let doneId=null;
+function showDone(t){doneId=t.id;$('dTxt').textContent=`${t.ziel}: ${t.end?fmtDur((t.end-t.start)/1000)+' unterwegs':'eingetragen'}${t.meters!=null?' · '+fmtKm(t.meters)+' km':''}`;$('done').hidden=false}
+$('dClose').onclick=()=>{$('done').hidden=true};
+$('dMail').onclick=()=>{const t=trips.find(x=>x.id===doneId);if(t){sendMail([t]);$('done').hidden=true}};
 $('reopenBtn').onclick=()=>{const t=activeTrip();if(t)openMaps(t)};
 $('cancelBtn').onclick=()=>{const t=activeTrip();if(!t)return;trips=trips.filter(x=>x!==t);save();LS.set('rz.active',null);toast('Fahrt verworfen');render()};
 
@@ -352,7 +399,7 @@ $('eG').onclick=()=>setEA('G');$('eP').onclick=()=>setEA('P');
 function edit(id){
   const t=trips.find(x=>x.id===id);if(!t)return;edId=id;setEA(t.art);
   $('eZiel').value=t.ziel;$('eStart').value=localDT(new Date(t.start));$('eEnd').value=t.end?localDT(new Date(t.end)):'';
-  $('eKm').value=t.meters!=null?fmtKm(t.meters):'';$('eMin').value=t.gSec!=null?Math.round(t.gSec/60):'';$('eNotiz').value=t.notiz||'';
+  $('eVon').value=t.von||'';$('eAdr').value=t.address||'';$('eKm').value=t.meters!=null?fmtKm(t.meters):'';$('eMin').value=t.gSec!=null?Math.round(t.gSec/60):'';$('eNotiz').value=t.notiz||'';
   $('edDlg').showModal();
 }
 $('edDlg').addEventListener('close',()=>{
@@ -363,8 +410,12 @@ $('edDlg').addEventListener('close',()=>{
   t.end=$('eEnd').value?new Date($('eEnd').value).getTime():null;
   const km=parseFloat($('eKm').value.replace(',','.'));t.meters=isNaN(km)?null:Math.round(km*1000);
   const mi=parseFloat($('eMin').value.replace(',','.'));t.gSec=isNaN(mi)?null:Math.round(mi*60);
+  const v=$('eVon').value.trim(),a=$('eAdr').value.trim();
+  if(v!==(t.von||'')){t.von=v;t.vonAdr=parseAdr(v)}
+  if(a!==(t.address||'')){t.address=a;t.zielAdr=parseAdr(a)}
   t.notiz=$('eNotiz').value.trim();save();render();
 });
+$('eMail').onclick=()=>{const t=trips.find(x=>x.id===edId);if(t)sendMail([t])};
 $('eDel').onclick=()=>{trips=trips.filter(x=>x.id!==edId);if(LS.get('rz.active',null)===edId)LS.set('rz.active',null);save();$('edDlg').close('cancel');render();toast('Fahrt gelöscht')};
 
 /* ---------- Export ---------- */
@@ -373,20 +424,44 @@ async function shareFile(name,text,type){
   try{const file=new File([blob],name,{type});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
 }
+const vonA=t=>t.vonAdr||parseAdr(t.von==='Aktueller Standort'?'':t.von);
+const zielA=t=>t.zielAdr||parseAdr(t.address);
+
+/* ---------- Mail ---------- */
+function mailBlock(t){
+  const rm=t.end?(t.end-t.start)/1000:null;
+  return [`Datum: ${fmtDate(t.start)}`,`Art: ${t.art==='G'?'Geschäftlich':'Privat'}`,`Ziel: ${t.ziel}`,
+    `Abfahrt: ${fmtTime(t.start)} Uhr – ${adrText(vonA(t))||t.von||'unbekannt'}`,
+    `Ankunft: ${t.end?fmtTime(t.end)+' Uhr':'nicht erfasst'} – ${adrText(zielA(t))||t.address||t.ziel}`,
+    `Fahrtzeit tatsächlich: ${rm!=null?fmtDur(rm):'–'}`,`Fahrtzeit laut Routenplaner: ${fmtDur(t.gSec)}`,
+    `Kilometer: ${t.meters!=null?fmtKm(t.meters):'–'}`,t.notiz?`Notiz: ${t.notiz}`:''].filter(Boolean).join('\n');
+}
+function sendMail(list,title){
+  if(!cfg.mailTo){toast('Bitte zuerst die Mail-Adresse eintragen');openSettings();return}
+  list=[...list].sort((a,b)=>a.start-b.start);
+  const G=list.filter(t=>t.art==='G'),real=G.reduce((s,t)=>s+(t.end?(t.end-t.start)/1000:0),0),km=G.reduce((s,t)=>s+(t.meters||0),0);
+  let body=(title?title+'\n':'')+(list.length>1?`Geschäftlich: ${G.length} Fahrten · ${fmtDur(real)} unterwegs · ${fmtKm(km)} km\n`:'')+(title||list.length>1?'\n':'')+list.map(mailBlock).join('\n\n----------\n\n');
+  location.href=`mailto:${encodeURIComponent(cfg.mailTo).replace(/%40/g,'@')}?subject=${encodeURIComponent(cfg.mailSub||'Reisezeit Fahrtdaten')}&body=${encodeURIComponent(body)}`;
+}
+$('mailMonBtn').onclick=()=>{const l=trips.filter(t=>inMonth(t,viewM));if(!l.length)return toast('Keine Fahrten in diesem Monat');sendMail(l,'Fahrten '+viewM.toLocaleDateString('de-DE',{month:'long',year:'numeric'}))};
+
 function csv(list){
   const q=v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const num=n=>n==null?'':n.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false});
   const hm=m=>m==null?'':`${Math.floor(m/60)}:${pad(m%60)}`;
-  const head=['Datum','Abfahrt','Ankunft','Art','Ziel','Adresse','Start','Notiz','Tatsächlich (Min.)','Tatsächlich (h:mm)','Fahrtzeit Planer (Min.)','Kilometer'];
+  const head=['Datum','Abfahrt','Ankunft','Art','Ziel','Notiz','Abfahrtsort Straße','Abfahrtsort PLZ','Abfahrtsort Ort','Abfahrtsort Land','Ankunftsort Straße','Ankunftsort PLZ','Ankunftsort Ort','Ankunftsort Land','Tatsächlich (Min.)','Tatsächlich (h:mm)','Fahrtzeit Planer (Min.)','Kilometer'];
   const rows=list.sort((a,b)=>a.start-b.start).map(t=>{const gm=t.gSec!=null?Math.round(t.gSec/60):null,rm=t.end?Math.round((t.end-t.start)/60000):null;
-    return [fmtDate(t.start),fmtTime(t.start),t.end?fmtTime(t.end):'',t.art==='G'?'Geschäftlich':'Privat',t.ziel,t.address,t.von,t.notiz,rm??'',hm(rm),gm??'',t.meters!=null?num(t.meters/1000):''].map(q).join(';')});
+    const va=vonA(t),za=zielA(t);
+    return [fmtDate(t.start),fmtTime(t.start),t.end?fmtTime(t.end):'',t.art==='G'?'Geschäftlich':'Privat',t.ziel,t.notiz,va.strasse,va.plz,va.ort,va.land,za.strasse,za.plz,za.ort,za.land,rm??'',hm(rm),gm??'',t.meters!=null?num(t.meters/1000):''].map(q).join(';')});
   return '\ufeff'+[head.join(';'),...rows].join('\r\n');
 }
 $('csvBtn').onclick=()=>{const l=trips.filter(t=>inMonth(t,viewM));if(!l.length)return toast('Keine Fahrten in diesem Monat');shareFile(`Fahrten_${viewM.getFullYear()}-${pad(viewM.getMonth()+1)}.csv`,csv(l),'text/csv')};
 $('csvAllBtn').onclick=()=>{if(!trips.length)return toast('Noch keine Fahrten');shareFile('Fahrten_alle.csv',csv([...trips]),'text/csv')};
 
 /* ---------- Einstellungen & Sicherung ---------- */
-$('setBtn').onclick=()=>$('setDlg').showModal();
+function openSettings(){$('mailTo').value=cfg.mailTo;$('mailSub').value=cfg.mailSub;$('setDlg').showModal()}
+$('setBtn').onclick=openSettings;
+$('setDlg').addEventListener('close',()=>{if($('setDlg').returnValue!=='ok')return;cfg={mailTo:$('mailTo').value.trim(),mailSub:$('mailSub').value.trim()||'Reisezeit Fahrtdaten'};LS.set('rz.mail',cfg);toast('Gespeichert')});
 $('bakOut').onclick=()=>shareFile(`Reisezeit_Sicherung_${localDT(new Date()).slice(0,10)}.json`,JSON.stringify({v:2,trips},null,1),'application/json');
 $('bakIn').onclick=()=>$('bakFile').click();
 $('bakFile').onchange=async e=>{
